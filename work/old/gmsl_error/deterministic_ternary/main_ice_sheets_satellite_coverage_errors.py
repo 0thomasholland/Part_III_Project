@@ -6,10 +6,11 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 from matplotlib import pyplot as plt
+from Part_III_Project import (
+    compute_sea_surface_height_change,
+)
 from pyslfp import FingerPrint, IceModel
 from scipy.ndimage.filters import gaussian_filter1d
-
-from Part_III_Project import compute_sea_surface_height_change
 
 # %% [markdown]
 # Set up latitude range:
@@ -139,15 +140,19 @@ def process_ice_sheet(
         angular_velocity_change,
     ) = fp(direct_load=direct_load)
 
-    sea_surface_height_change_result = compute_sea_surface_height_change(
-        fp,
-        sea_level_change,
-        displacement,
-        angular_velocity_change,
+    sea_surface_height_change_result = (
+        compute_sea_surface_height_change(
+            fp,
+            sea_level_change,
+            displacement,
+            angular_velocity_change,
+        )
     )
 
     # Calculate mean sea level change once per ice sheet
-    mean_sea_level_change = fp.mean_sea_level_change(direct_load)
+    mean_sea_level_change = fp.mean_sea_level_change(
+        direct_load
+    )
 
     # Calculate errors for each latitude band
     errors = []
@@ -162,18 +167,21 @@ def process_ice_sheet(
             altimetry_projection,
         )
         altimetry_weighting_function = (
-            altimetry_projection / altimetry_projection_integral
+            altimetry_projection
+            / altimetry_projection_integral
         )
 
         mean_sea_level_change_estimate = fp.integrate(
-            altimetry_weighting_function * sea_surface_height_change_result,
+            altimetry_weighting_function
+            * sea_surface_height_change_result,
         )
 
         # Calculate relative error
         error = (
             100
             * np.abs(
-                mean_sea_level_change_estimate - mean_sea_level_change,
+                mean_sea_level_change_estimate
+                - mean_sea_level_change,
             )
             / np.abs(mean_sea_level_change)
         )
@@ -202,23 +210,31 @@ for ice_sheet_name, error_col, errors in results:
 
 # %%
 # error_output.to_csv("traditional_method_errors.csv", index=True)
-error_output = pd.read_csv("traditional_method_errors.csv", index_col=0)
+error_output = pd.read_csv(
+    "traditional_method_errors.csv", index_col=0
+)
 
 # %%
 plt.figure(figsize=(11, 8))
 plt.plot(
     -error_output["latitude_min"],
-    gaussian_filter1d(error_output["greenland_error"], sigma=2),
+    gaussian_filter1d(
+        error_output["greenland_error"], sigma=2
+    ),
     label="Greenland",
 )
 plt.plot(
     -error_output["latitude_min"],
-    gaussian_filter1d(error_output["west_antarctic_error"], sigma=2),
+    gaussian_filter1d(
+        error_output["west_antarctic_error"], sigma=2
+    ),
     label="West Antarctic",
 )
 plt.plot(
     -error_output["latitude_min"],
-    gaussian_filter1d(error_output["east_antarctic_error"], sigma=2),
+    gaussian_filter1d(
+        error_output["east_antarctic_error"], sigma=2
+    ),
     label="East Antarctic",
 )
 plt.xlabel("Latitude of satellite data (±degrees)")
@@ -227,5 +243,7 @@ plt.title(
     "Relative Error in Mean Sea Level Change Estimate vs Satellite Latitude",
 )
 plt.legend()
-plt.savefig("ice_sheets_satellite_coverage_errors.pdf", dpi=600)
+plt.savefig(
+    "ice_sheets_satellite_coverage_errors.pdf", dpi=600
+)
 plt.show()

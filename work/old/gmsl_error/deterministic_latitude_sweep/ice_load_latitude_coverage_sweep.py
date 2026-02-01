@@ -9,12 +9,11 @@ import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
 from matplotlib import pyplot as plt
-from pyslfp import FingerPrint, plot
-
 from Part_III_Project import (
     compute_sea_surface_height_change,
     create_ice_load_latitude_band,
 )
+from pyslfp import FingerPrint, plot
 
 # %% [markdown]
 # ## Variable setting
@@ -26,7 +25,9 @@ resolution = 75  # number of points from -90 to 90 degrees
 load_radius = [0.2, 1, 5, 10]  # degrees
 load_thickness_change = -100  # meters
 
-satellite_range = np.round(np.linspace(1, 90, resolution), 2)
+satellite_range = np.round(
+    np.linspace(1, 90, resolution), 2
+)
 latitude = np.round(np.linspace(-90, 90, resolution), 2)
 
 # %% [markdown]
@@ -50,11 +51,13 @@ ice_thickness_change = create_ice_load_latitude_band(
     angular_velocity_change,
 ) = fp(direct_load=ice_thickness_change)
 
-sea_surface_height_change_result = compute_sea_surface_height_change(
-    fp,
-    sea_level_change,
-    displacement,
-    angular_velocity_change,
+sea_surface_height_change_result = (
+    compute_sea_surface_height_change(
+        fp,
+        sea_level_change,
+        displacement,
+        angular_velocity_change,
+    )
 )
 
 # Create individual plots
@@ -70,7 +73,8 @@ ax2.set_title("Sea Level Change")
 plt.show()
 
 fig3, ax3, im3 = plot(
-    sea_surface_height_change_result * fp.ocean_projection(),
+    sea_surface_height_change_result
+    * fp.ocean_projection(),
     coasts=True,
 )
 ax3.set_title("Sea Surface Height Change")
@@ -83,7 +87,9 @@ plt.show()
 # ### Non-parallel version
 
 # %%
-for load_rad in load_radius:  # Added outer loop for load_radius
+for (
+    load_rad
+) in load_radius:  # Added outer loop for load_radius
     for load_lat in latitude:
         ice_thickness_change = create_ice_load_latitude_band(
             lat_center=load_lat,
@@ -99,11 +105,13 @@ for load_rad in load_radius:  # Added outer loop for load_radius
             angular_velocity_change,
         ) = fp(direct_load=ice_thickness_change)
 
-        sea_surface_height_change_result = compute_sea_surface_height_change(
-            fp,
-            sea_level_change,
-            displacement,
-            angular_velocity_change,
+        sea_surface_height_change_result = (
+            compute_sea_surface_height_change(
+                fp,
+                sea_level_change,
+                displacement,
+                angular_velocity_change,
+            )
         )
 
         mean_sea_level_change = fp.mean_sea_level_change(
@@ -121,11 +129,13 @@ for load_rad in load_radius:  # Added outer loop for load_radius
                 altimetry_projection,
             )
             altimetry_weighting_function = (
-                altimetry_projection / altimetry_projection_integral
+                altimetry_projection
+                / altimetry_projection_integral
             )
 
             mean_sea_level_change_estimate = fp.integrate(
-                altimetry_weighting_function * sea_surface_height_change_result,
+                altimetry_weighting_function
+                * sea_surface_height_change_result,
             )
 
             # Calculate relative error
@@ -133,7 +143,8 @@ for load_rad in load_radius:  # Added outer loop for load_radius
                 error = (
                     100
                     * np.abs(
-                        mean_sea_level_change_estimate - mean_sea_level_change,
+                        mean_sea_level_change_estimate
+                        - mean_sea_level_change,
                     )
                     / np.abs(mean_sea_level_change)
                 )
@@ -185,11 +196,13 @@ def process_load_latitude_radius(
         angular_velocity_change,
     ) = fp(direct_load=ice_thickness_change)
 
-    sea_surface_height_change_result = compute_sea_surface_height_change(
-        fp,
-        sea_level_change,
-        displacement,
-        angular_velocity_change,
+    sea_surface_height_change_result = (
+        compute_sea_surface_height_change(
+            fp,
+            sea_level_change,
+            displacement,
+            angular_velocity_change,
+        )
     )
 
     mean_sea_level_change = fp.mean_sea_level_change(
@@ -210,11 +223,13 @@ def process_load_latitude_radius(
             altimetry_projection,
         )
         altimetry_weighting_function = (
-            altimetry_projection / altimetry_projection_integral
+            altimetry_projection
+            / altimetry_projection_integral
         )
 
         mean_sea_level_change_estimate = fp.integrate(
-            altimetry_weighting_function * sea_surface_height_change_result,
+            altimetry_weighting_function
+            * sea_surface_height_change_result,
         )
 
         # Calculate relative error
@@ -222,7 +237,8 @@ def process_load_latitude_radius(
             error = (
                 100
                 * np.abs(
-                    mean_sea_level_change_estimate - mean_sea_level_change,
+                    mean_sea_level_change_estimate
+                    - mean_sea_level_change,
                 )
                 / np.abs(mean_sea_level_change)
             )
@@ -242,7 +258,9 @@ def process_load_latitude_radius(
 
 
 # Parallel execution over both latitude and load_radius
-results_nested = Parallel(n_jobs=-1, verbose=5)(
+results_nested = Parallel(
+    n_jobs=-1, verbose=5
+)(
     delayed(process_load_latitude_radius)(
         load_lat,
         load_rad,
@@ -255,7 +273,9 @@ results_nested = Parallel(n_jobs=-1, verbose=5)(
 )
 
 # Flatten the nested results
-results = [item for sublist in results_nested for item in sublist]
+results = [
+    item for sublist in results_nested for item in sublist
+]
 
 error_output = pd.DataFrame(results)
 
@@ -267,7 +287,9 @@ error_output = pd.DataFrame(results)
 # %%
 # plot of error for 1 degree error minus 10 degrees error
 
-difference_data = error_output[error_output["load_radius"].isin([1, 10])]
+difference_data = error_output[
+    error_output["load_radius"].isin([1, 10])
+]
 difference_pivot = difference_data.pivot_table(
     index="latitude",
     columns=["satellite_range", "load_radius"],
@@ -276,7 +298,9 @@ difference_pivot = difference_data.pivot_table(
 
 # Extract error grids for load_radius 1 and 10 across all satellite ranges
 err_r1 = difference_pivot.xs(1, level="load_radius", axis=1)
-err_r10 = difference_pivot.xs(10, level="load_radius", axis=1)
+err_r10 = difference_pivot.xs(
+    10, level="load_radius", axis=1
+)
 quotient = err_r1 / err_r10
 log_quotient = np.log(quotient)
 
@@ -309,7 +333,9 @@ if len(satellite_range) <= max_ticks + 1:
     x_tick_indices = list(range(len(satellite_range)))
 else:
     step = len(satellite_range) // max_ticks
-    x_tick_indices = list(range(0, len(satellite_range), step))
+    x_tick_indices = list(
+        range(0, len(satellite_range), step)
+    )
     if x_tick_indices[-1] != len(satellite_range) - 1:
         x_tick_indices.append(len(satellite_range) - 1)
 
