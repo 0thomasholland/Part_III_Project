@@ -55,8 +55,8 @@ ice_thickness_measure: GaussianMeasure = (
         finger_print=fp,
         finger_print_operator=fp_op,
         length_scale=0.1 * fp.mean_sea_floor_radius,
-        gmsl_target_std=0.01,
-        gmsl_target_mean=0.0,
+        gmsl_target_std=0.01, # gmsl std = 1cm
+        gmsl_target_mean=0.02, # gmsl mean = 2cm
     )
 )
 
@@ -147,7 +147,7 @@ max_abs_ice_change = (
     * fp.length_scale
 )
 
-# --- Plot 1: The "Ground Truth" Model ---
+# --- Plot 1: The "Ground Trutsh" Model ---
 fig1, ax1, im1 = plot(
     1000
     * model_true
@@ -221,13 +221,13 @@ fig3, ax3, im13 = plot(
     colorbar_label="Sea Level Change (mm)",
 )
 ax3.set_title("a) True Sea-Level Fingerprint")
-ax3.plot(
-    points[1],  # longitudes
-    points[0],  # latitudes
-    "kx",
-    label="Altimetry Point Estimations",
-    transform=ccrs.PlateCarree(),
-)
+# ax3.plot(
+#     points[1],  # longitudes
+#     points[0],  # latitudes
+#     "kx",
+#     label="Altimetry Point Estimations",
+#     transform=ccrs.PlateCarree(),
+# )
 
 
 # --- Plot 4: The Sea-Level Field Predicted by the Inversion ---
