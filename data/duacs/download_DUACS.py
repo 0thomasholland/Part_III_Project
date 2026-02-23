@@ -12,7 +12,7 @@ import xarray as xr
 # ---------------------------------------------------------------------------
 
 # Output directory — change this to suit your project layout
-OUTPUT_DIR = Path("./duacs")
+OUTPUT_DIR = Path("./")
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # Downloaded monthly file
