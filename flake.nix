@@ -20,6 +20,7 @@
       devShells = forEachSystem (pkgs: {
         default = pkgs.mkShell {
           packages = with pkgs; [
+            git
             uv
             gmt
             texliveFull
