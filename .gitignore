@@ -71,8 +71,6 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-
-poetry.lock
 __pypackages__/
 
 # Environments
@@ -82,6 +80,8 @@ __pypackages__/
 
 scratch/
 
-uv.lock
 outputs/report/report.bcf-SAVE-ERROR
 outputs/report/style_guide.md
+
+# Nix
+.direnv/
