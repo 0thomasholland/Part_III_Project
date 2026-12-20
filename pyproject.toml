@@ -61,8 +61,10 @@ extend-select = ["ANN", "TID", "RUF", "S", "ARG", "PTH", "C4", "RET", "PT"]
 "__init__.py" = ["ANN201", "ANN204"]
 "tests/*" = ["ANN"]
 
-[tool.ty]
+[tool.ty.environment]
 python-version = "3.14"
+
+[tool.ty.src]
 exclude = [
     ".venv",
     ".git",
