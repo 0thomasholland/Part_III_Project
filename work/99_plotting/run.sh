@@ -17,7 +17,7 @@ echo Starting 9
 uv run 09_truth_prior_cross_test_plots.py
 
 echo Starting 10
-uv run 10_summary_plots.py
+uv run 10_ssh_combined.py
 
 echo Moving files
 ../../copy_report_pdfs.sh
