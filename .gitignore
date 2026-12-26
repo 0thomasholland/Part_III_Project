@@ -88,3 +88,7 @@ outputs/report/style_guide.md
 
 # Large altimetry series, rebuilt by work/99_data_set_generators/download_DUACS.py
 src/pyslfp_extras/data/altimetry/sla_monthly_*.npz
+
+# Exported figures; the tracked copies are in outputs/report/figures
+work/99_plotting/figures/
+notebooks/figures/
