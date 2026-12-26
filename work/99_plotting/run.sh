@@ -20,4 +20,4 @@ echo Starting 10
 uv run 10_ssh_combined.py
 
 echo Moving files
-../../copy_report_pdfs.sh
+../../report/copy_figures.sh
