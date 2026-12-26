@@ -1,6 +1,6 @@
 # Bayesian inference for ice-driven sea level change
 
-My Part III research project at the Department of Earth Sciences, University of Cambridge, supervised by David Al-Attar.
+Thomas Holland's Part III research project at the Department of Earth Sciences, University of Cambridge, supervised by David Al-Attar.
 
 Satellite altimetry estimates of global mean sea level change usually treat sea surface height change as a proxy for sea level change. This project measures the bias that causes, then replaces the proxy with a Bayesian inversion that uses the full sea level fingerprint physics. It is built on [`pygeoinf`](https://github.com/da380/pygeoinf) (Bayesian inverse problems on Hilbert spaces) and [`pyslfp`](https://github.com/da380/pyslfp) (sea level fingerprints).
 
@@ -29,7 +29,7 @@ Satellite altimetry estimates of global mean sea level change usually treat sea 
 | [`src/pyslfp_extras/`](src/pyslfp_extras/) | Ice sheet, firn and ocean dynamics priors, altimetry sampling and sea level operators |
 | [`src/pygeoinf_extras/`](src/pygeoinf_extras/) | Point-averaging operators, plots and statistics for Gaussian measures |
 | [`work/`](work/) | Numbered experiment scripts, roughly in the order they were developed |
-| [`da_work/`](da_work/) | Random field examples from my supervisor |
+| [`da_work/`](da_work/) | Random field examples from the supervisor |
 | [`outputs/report/`](outputs/report/) | LaTeX source, figures and PDF of the report |
 | [`outputs/poster/`](outputs/poster/) | Conference poster, its figures and supplementary plots |
 | [`log.md`](log.md) | Development log |
@@ -78,10 +78,11 @@ uv run jupyter notebook notebooks/
 The scripts in `work/` are research code, not a single pipeline. Most read and write files relative to the current directory, so run each from its own folder unless noted:
 
 ```bash
-cd work/14_grace_joint_inversion
-mkdir -p figs
-uv run python knockout_test.py
+cd work/12_gmsl_averaging_comparison
+uv run python gmsl_averaging_comparison.py
 ```
+
+This example takes about a minute and saves two PDFs in the same folder.
 
 Some things to know before running them:
 
@@ -100,6 +101,8 @@ uv run python download_DUACS.py
 mkdir -p ../../data/duacs
 mv duacs_annual.nc ../../data/duacs/
 ```
+
+The script downloads monthly data for 1993–2024. It also writes large monthly `.npz` files to `src/pyslfp_extras/data/altimetry/`, which Git ignores, and leaves the tracked files there unchanged.
 
 Run `rms_duacs.py` from the repository root.
 
