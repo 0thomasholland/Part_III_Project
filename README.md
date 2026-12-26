@@ -75,11 +75,11 @@ Start with the notebooks:
 uv run jupyter notebook notebooks/
 ```
 
-The scripts in `work/` are research code, not a single pipeline. Most read and write files relative to the current directory, so run each from its own folder:
+The scripts in `work/` are research code, not a single pipeline. Most read and write files relative to the current directory, so run each from its own folder unless noted:
 
 ```bash
 cd work/14_grace_joint_inversion
-mkdir -p figs figs1
+mkdir -p figs
 uv run python knockout_test.py
 ```
 
@@ -100,6 +100,8 @@ uv run python download_DUACS.py
 mkdir -p ../../data/duacs
 mv duacs_annual.nc ../../data/duacs/
 ```
+
+Run `rms_duacs.py` from the repository root.
 
 ### Building the report
 
