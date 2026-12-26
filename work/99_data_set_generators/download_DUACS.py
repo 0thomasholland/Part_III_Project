@@ -4,6 +4,9 @@ Run `copernicusmarine login` once before executing this script.
 Downloads DUACS monthly SSH data, subsamples onto DH grids at lmax = 512, 256, 128, 64,
 and saves them into DATA_DIR as compressed NPZ files (for inclusion in the pyslfp package).
 Also computes the pointwise standard deviation of month-to-month differences for each resolution.
+
+Only the sla_diff_std files are committed. The sla_monthly files are large and nothing
+else reads them, so they are ignored by Git.
 """
 
 from pathlib import Path
@@ -22,7 +25,7 @@ import xarray as xr
 OUTPUT_DIR = Path("./")
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-# Package data directory — these files are committed and shipped with pyslfp
+# Package data directory — the sla_diff_std files here are committed and shipped with pyslfp
 DATA_DIR = Path("../../src/pyslfp_extras/data/altimetry")
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 

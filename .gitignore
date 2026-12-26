@@ -85,3 +85,6 @@ outputs/report/style_guide.md
 
 # Nix
 .direnv/
+
+# Large altimetry series, rebuilt by work/99_data_set_generators/download_DUACS.py
+src/pyslfp_extras/data/altimetry/sla_monthly_*.npz
