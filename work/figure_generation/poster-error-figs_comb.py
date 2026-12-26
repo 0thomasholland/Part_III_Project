@@ -10,7 +10,7 @@ from cartopy.mpl.ticker import (
     LatitudeFormatter,
     LongitudeFormatter,
 )
-from Part_III_Project import (
+from project.measures import (
     ice_thickness_change_measures,
 )
 from pyslfp import (

@@ -13,7 +13,7 @@ from pyslfp import (
 )
 from scipy.stats import norm
 
-from Part_III_Project import (
+from project.measures import (
     ice_thickness_change_measures,
     ocean_dynamic_topography_measures,
 )

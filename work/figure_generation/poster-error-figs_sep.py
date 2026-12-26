@@ -3,7 +3,7 @@ import matplotlib as mpl
 import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 import numpy as np
-from Part_III_Project import (
+from project.measures import (
     ice_thickness_change_measures,
 )
 from pyslfp import (
