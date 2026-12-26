@@ -1,30 +1,34 @@
 # Bayesian inference for ice-driven sea level change
 
-Thomas Holland's Part III research project at the Department of Earth Sciences, University of Cambridge, supervised by David Al-Attar.
+Part III research project by Thomas Holland, Department of Earth Sciences, University of Cambridge. Supervised by David Al-Attar.
 
-Satellites measure the height of the sea surface from a fixed reference. Sea level is the height of the sea surface above the solid Earth. Melting ice changes the Earth's gravity field and deforms the crust, so the two change by different amounts, but estimates of global mean sea level change often treat them as equal.
+This project presents a method for understanding ice-driven sea level change using satellite altimetry. Sea level (**SL**) is the difference in elevation between the sea surface and the solid Earth surface, whereas satellite altimeters measure sea surface height (**SSH**), the elevation of the sea surface above a reference ellipsoid. When an ice sheet loses mass, the gravitational field is perturbed and the solid Earth deforms, so the changes in SL and SSH differ. The pattern of change depends on where the ice was lost, and is known as a sea level fingerprint.
 
-This project measures the resulting error. It then uses a Bayesian inversion to estimate ice change, and the sea level change it causes, with the full physics included.
+Traditional methods for estimating global mean sea level change use SSH change as a proxy for SL change. However, this neglects the full physics and introduces an error that varies with the source of the ice melt. This project quantifies that error, then takes a more principled approach: a Bayesian inversion that recovers the spatial pattern of ice thickness change from altimetry using the full sea level physics, with uncertainty quantified throughout.
 
-![World map of the error, largest in the ocean around southern Greenland](docs/greenland_error.png)
+![World map of SSH change minus SL change, with the largest values in the ocean around southern Greenland](docs/greenland_error.png)
 
-*Sea surface height change minus sea level change, for ice loss in southern Greenland.*
+*SSH change minus SL change for ice loss in southern Greenland. The proxy error is largest close to the ice loss and changes sign in the far field.*
 
-**Read the report:** [PDF, 3 MB](https://github.com/0thomasholland/Part_III_Project/releases/download/report-2026-05/report-250dpi.pdf) (May 2026) or [full resolution, 73 MB](https://github.com/0thomasholland/Part_III_Project/releases/download/report-2026-06/report.pdf) (June 2026, updated title page). There is also a [poster](https://github.com/0thomasholland/Part_III_Project/releases/tag/poster-2025-12).
+The full report is available as a [smaller PDF](https://github.com/0thomasholland/Part_III_Project/releases/download/report-2026-05/report-250dpi.pdf) (3 MB, May 2026) or at [full resolution](https://github.com/0thomasholland/Part_III_Project/releases/download/report-2026-06/report.pdf) (73 MB, June 2026, with an updated title page). There is also a [poster](https://github.com/0thomasholland/Part_III_Project/releases/tag/poster-2025-12).
 
-## Findings
+## Key results
 
-- **The error depends on where ice is melting**, so no single correction can remove it. For uniform melt, with satellite coverage reaching 60–75° latitude ([notebook 02](notebooks/02%20-%20Major%20Sources.ipynb), [code](work/01_major_source/)):
+**The proxy error is source-dependent.** For uniform melt and the standard altimetry latitude range of 60–75°, the error in global mean sea level change is:
 
-  | Source of melt | Error in global mean sea level change |
-  | --- | --- |
-  | Greenland | 5.8–8.2% too low |
-  | East Antarctica | 0–2% too low |
-  | West Antarctica | from 2.3% too high to 0.5% too low |
+| Source of melt | Error |
+| --- | --- |
+| Greenland | 5.8–8.2% underestimation |
+| East Antarctica | 0–2% underestimation |
+| West Antarctica | 2.3% overestimation to 0.5% underestimation |
 
-- **The inversion gives more reliable uncertainties.** In 261 synthetic experiments, the true value was within one standard deviation of the estimate 60.5% of the time, against 14.6% for the usual method. Ideal uncertainties would give about 68% ([code and results](work/07_implementing_inversion/error/single%20case/)).
-- **Overlapping signals can be separated.** Combining altimetry over the ocean and ice with GRACE satellite gravity data separates changes in ice thickness, firn (compacted snow) and ocean dynamics in synthetic tests ([code](work/14_grace_joint_inversion/)).
-- **The joint calculation is three times cheaper** when its forward operator is factorised, with no approximation ([code](src/project/factored_forward_operator.py)).
+This means that no single scalar factor can correct for it, as the correction would itself depend on the unknown distribution of ice change. See [notebook 02](notebooks/02%20-%20Major%20Sources.ipynb) and [`work/01_major_source`](work/01_major_source/).
+
+**The Bayesian inversion gives better-calibrated uncertainties.** Across 261 synthetic twin experiments, 60.5% of true values fall within one posterior standard deviation, compared to 14.6% under the proxy method. For comparison, about 68% would be expected from perfectly calibrated Gaussian uncertainties. See [`work/07_implementing_inversion/error/single case`](work/07_implementing_inversion/error/single%20case/).
+
+**Competing signals can be disentangled.** Changes in ice thickness, firn (the porous layer of compacted snow above the ice) and ocean dynamic topography are entangled in altimetry observations. A joint inversion of SSH altimetry, ice altimetry and GRACE gravity data recovers all three in synthetic tests, although firn is recovered less well in some regions and the ocean dynamic change is smoother than the true field. Knock-out tests show that each data type contributes non-redundant information. See [`work/14_grace_joint_inversion`](work/14_grace_joint_inversion/).
+
+**The joint inversion can be made cheaper without approximation.** Factorising the joint forward operator means the fingerprint is solved once rather than three times, reducing the time for each iteration by a factor of three. See [`factored_forward_operator.py`](src/project/factored_forward_operator.py).
 
 ## Repository layout
 
@@ -50,4 +54,4 @@ The Nix flake provides `uv` and TeX Live. Use `nix develop`, or `direnv allow` t
 
 See [`work/README.md`](work/README.md) for running the experiments and [`report/README.md`](report/README.md) for building the report.
 
-The code is built on [`pygeoinf`](https://github.com/da380/pygeoinf) (Bayesian inverse problems on Hilbert spaces) and [`pyslfp`](https://github.com/da380/pyslfp) (sea level physics).
+The inversions are implemented using [`pygeoinf`](https://github.com/da380/pygeoinf), for Bayesian inference on function spaces, and [`pyslfp`](https://github.com/da380/pyslfp), for the sea level physics.
