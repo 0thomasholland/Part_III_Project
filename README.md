@@ -2,114 +2,52 @@
 
 Thomas Holland's Part III research project at the Department of Earth Sciences, University of Cambridge, supervised by David Al-Attar.
 
-Satellite altimetry estimates of global mean sea level change usually treat sea surface height change as a proxy for sea level change. This project measures the bias that causes, then replaces the proxy with a Bayesian inversion that uses the full sea level fingerprint physics. It is built on [`pygeoinf`](https://github.com/da380/pygeoinf) (Bayesian inverse problems on Hilbert spaces) and [`pyslfp`](https://github.com/da380/pyslfp) (sea level fingerprints).
+Satellites measure the height of the sea surface from a fixed reference. Sea level is the height of the sea surface above the solid Earth. Melting ice changes the Earth's gravity field and deforms the crust, so the two change by different amounts, but estimates of global mean sea level change often treat them as equal.
 
-**Read the report: [outputs/report/report.pdf](outputs/report/report.pdf)**
+This project measures the resulting error. It then uses a Bayesian inversion to estimate ice change, and the sea level change it causes, with the full physics included.
+
+![World map of the error, largest in the ocean around southern Greenland](docs/greenland_error.png)
+
+*Sea surface height change minus sea level change, for ice loss in southern Greenland.*
+
+**Read the report:** [PDF, 3 MB](https://github.com/0thomasholland/Part_III_Project/releases/download/report-2026-05/report-250dpi.pdf) (May 2026) or [full resolution, 73 MB](https://github.com/0thomasholland/Part_III_Project/releases/download/report-2026-06/report.pdf) (June 2026, updated title page). There is also a [poster](https://github.com/0thomasholland/Part_III_Project/releases/tag/poster-2025-12).
 
 ## Findings
 
-- The proxy's bias depends on where ice is melting, so no single correction factor can remove it:
+- **The error depends on where ice is melting**, so no single correction can remove it. For uniform melt, with satellite coverage reaching 60–75° latitude ([notebook 02](notebooks/02%20-%20Major%20Sources.ipynb), [code](work/01_major_source/)):
 
   | Source of melt | Error in global mean sea level change |
   | --- | --- |
-  | Greenland | underestimated by about 5.8–8.2% |
-  | East Antarctica | underestimated by about 0.5–2% |
-  | West Antarctica | overestimated by about 1–2% |
+  | Greenland | 5.8–8.2% too low |
+  | East Antarctica | 0–2% too low |
+  | West Antarctica | from 2.3% too high to 0.5% too low |
 
-- In 261 synthetic twin experiments, the true value fell within one standard deviation of the estimate 60.5% of the time for the Bayesian inversion, and 14.6% for the proxy.
-- Ice thickness change, firn compaction and ocean dynamic topography can be separated by inverting altimetry over the ocean and ice together with GRACE gravity data. These tests also use synthetic observations.
-- Factorising the joint forward operator cuts its computational cost by a factor of three without approximation.
+- **The inversion gives more reliable uncertainties.** In 261 synthetic experiments, the true value was within one standard deviation of the estimate 60.5% of the time, against 14.6% for the usual method. Ideal uncertainties would give about 68% ([code and results](work/07_implementing_inversion/error/single%20case/)).
+- **Overlapping signals can be separated.** Combining altimetry over the ocean and ice with GRACE satellite gravity data separates changes in ice thickness, firn (compacted snow) and ocean dynamics in synthetic tests ([code](work/14_grace_joint_inversion/)).
+- **The joint calculation is three times cheaper** when its forward operator is factorised, with no approximation ([code](src/project/factored_forward_operator.py)).
 
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
-| [`notebooks/`](notebooks/) | Nine notebooks covering the main methods and figures, in order |
-| [`src/project/`](src/project/) | Forward operators, including the factored joint operator, plus plotting and statistics helpers |
-| [`src/pyslfp_extras/`](src/pyslfp_extras/) | Ice sheet, firn and ocean dynamics priors, altimetry sampling and sea level operators |
-| [`src/pygeoinf_extras/`](src/pygeoinf_extras/) | Point-averaging operators, plots and statistics for Gaussian measures |
-| [`work/`](work/) | Numbered experiment scripts, roughly in the order they were developed |
-| [`da_work/`](da_work/) | Random field examples from the supervisor |
-| [`outputs/report/`](outputs/report/) | LaTeX source, figures and PDF of the report |
-| [`outputs/poster/`](outputs/poster/) | Conference poster, its figures and supplementary plots |
-| [`log.md`](log.md) | Development log |
-
-### Experiments
-
-| Directory in `work/` | Topic |
-| --- | --- |
-| `00_whole_ice_sheets` to `03_major_source_mixing` | Error in the proxy, by ice source, altimetry resolution and mixture of sources |
-| `04_other_signal_effects` | Ocean dynamic topography |
-| `05_learning_inversions` | Small `pygeoinf` examples |
-| `06_altimetry_sampling` | Satellite-style sampling of gridded fields |
-| `07_implementing_inversion` | Ice-only inversion of synthetic and observed altimetry, and [batch sensitivity runs](work/07_implementing_inversion/error/sensitivity_runner/README.md) |
-| `08_joint_inversion`, `08a_small_joint_inversion` | Joint inversion for ice, firn and ocean dynamics |
-| `09_ice_depth_profiles`, `11_realistic_ice` | Ice density profiles and thickness-dependent ice and firn priors |
-| `10_time_series_inversion` | Inversion of an altimetry time series |
-| `12_gmsl_averaging_comparison` | Methods of averaging sea level over the ocean |
-| `13_knockout_test` | Joint inversion with each data source removed in turn |
-| `14_grace_joint_inversion` | Joint inversion with GRACE, and its knockout tests |
-| `15_regional_comparison` | Greenland and Antarctica compared |
-| `99_data_set_generators` | Altimetry download and processing |
-| `99_plotting` | Report figures, exported from the notebooks |
-| `figure_generation` | Poster figures |
+| [`notebooks/`](notebooks/) | Nine notebooks explaining the methods, in order. Notebook 08 was saved without its inversion results |
+| [`src/`](src/) | Reusable code: `project` (forward operators and plots), `pyslfp_extras` (ice, firn and ocean priors, altimetry sampling) and `pygeoinf_extras` (statistics and plots for Gaussian measures) |
+| [`work/`](work/) | Numbered experiments, with an [index](work/README.md) |
+| [`report/`](report/) | LaTeX source of the report, and [how each figure was made](report/FIGURES.md) |
+| [`poster/`](poster/) | Poster source and figures |
+| [`docs/log.md`](docs/log.md) | Development log |
 
 ## Setup
 
-Large files (PDFs, images and `.npz` data) are stored with [Git LFS](https://git-lfs.com), so install it before cloning.
-
-The project needs Python 3.14, [`uv`](https://docs.astral.sh/uv/) and GMT (used by `pygmt`). The Nix flake provides `uv`, GMT and TeX Live:
+Large files are stored with [Git LFS](https://git-lfs.com), so install it before cloning. The project needs Python 3.14 and [`uv`](https://docs.astral.sh/uv/):
 
 ```bash
-nix develop    # or `direnv allow`, to load it automatically
 uv sync
-```
-
-Without Nix, install `uv` and GMT yourself, then run `uv sync`.
-
-## Running the code
-
-Start with the notebooks:
-
-```bash
 uv run jupyter notebook notebooks/
 ```
 
-The scripts in `work/` are research code, not a single pipeline. Most read and write files relative to the current directory, so run each from its own folder unless noted:
+The Nix flake provides `uv` and TeX Live. Use `nix develop`, or `direnv allow` to load it automatically.
 
-```bash
-cd work/12_gmsl_averaging_comparison
-uv run python gmsl_averaging_comparison.py
-```
+See [`work/README.md`](work/README.md) for running the experiments and [`report/README.md`](report/README.md) for building the report.
 
-This example takes about a minute and saves two PDFs in the same folder.
-
-Some things to know before running them:
-
-- Many scripts save to a `figs/` or `figures/` folder that must already exist.
-- The high-resolution inversions are slow.
-
-### Altimetry data
-
-The processed fields used by the ocean dynamics prior are included. The scripts that use observed altimetry (`07_implementing_inversion/true_data`, `10_time_series_inversion` and `04_other_signal_effects/rms_duacs.py`) also need `data/duacs/duacs_annual.nc`, which is not tracked. To create it, with a free [Copernicus Marine](https://marine.copernicus.eu) account:
-
-```bash
-uv run copernicusmarine login
-cd work/99_data_set_generators
-uv run python download_DUACS.py
-mkdir -p ../../data/duacs
-mv duacs_annual.nc ../../data/duacs/
-```
-
-The script downloads monthly data for 1993–2024. It also writes large monthly `.npz` files to `src/pyslfp_extras/data/altimetry/`, which Git ignores, and leaves the tracked files there unchanged.
-
-Run `rms_duacs.py` from the repository root.
-
-### Building the report
-
-```bash
-cd outputs/report
-latexmk -pdf report.tex
-```
-
-This overwrites the tracked `report.pdf`. [`copy_report_pdfs.sh`](copy_report_pdfs.sh) copies every PDF under `work/` and `notebooks/figures/` into the report's figures folder, overwriting files with the same name.
+The code is built on [`pygeoinf`](https://github.com/da380/pygeoinf) (Bayesian inverse problems on Hilbert spaces) and [`pyslfp`](https://github.com/da380/pyslfp) (sea level physics).
