@@ -15,14 +15,13 @@
       forEachSystem = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      # uv for Python, GMT for pygmt to load, and TeX Live with latexmk and biber
+      # uv for Python, and TeX Live with latexmk and biber
       # for the report. Python itself and the Python dependencies come from uv.
       devShells = forEachSystem (pkgs: {
         default = pkgs.mkShell {
           packages = with pkgs; [
             git
             uv
-            gmt
             texliveFull
           ];
         };
