@@ -1,139 +1,111 @@
-# Part III Project: Bayesian Inference for Ice-Driven Sea Level Change
+# Bayesian inference for ice-driven sea level change
 
-This repository contains my Part III research project on estimating ice-driven sea level change from satellite altimetry. The work tests the bias introduced by the standard sea-surface-height proxy approach, then replaces that proxy with a gravitationally consistent Bayesian inversion framework built on top of `pygeoinf` and `pyslfp`.
+My Part III research project at the Department of Earth Sciences, University of Cambridge, supervised by David Al-Attar.
 
-The project develops from simple error quantification experiments through to joint inversion over ice thickness change, firn compaction, and ocean dynamic topography, with later extensions including GRACE-informed joint experiments.
+Satellite altimetry estimates of global mean sea level change usually treat sea surface height change as a proxy for sea level change. This project measures the bias that causes, then replaces the proxy with a Bayesian inversion that uses the full sea level fingerprint physics. It is built on [`pygeoinf`](https://github.com/da380/pygeoinf) (Bayesian inverse problems on Hilbert spaces) and [`pyslfp`](https://github.com/da380/pyslfp) (sea level fingerprints).
 
-**Author:** Thomas Holland  
-**Supervisor:** David Al-Attar
+**Read the report: [outputs/report/report.pdf](outputs/report/report.pdf)**
 
-## Main Findings
+## Findings
 
-- Treating sea surface height change as a direct proxy for sea level change introduces source-dependent bias.
-- That bias cannot be removed with a single scalar correction, because it depends on where ice mass is changing.
-- An infinite-dimensional Bayesian inversion gives substantially better calibrated uncertainty than the proxy method in synthetic twin experiments.
-- Joint inversion over ice, firn, and ocean dynamic topography can separate signals that are entangled in the observations.
-- A factored composite forward operator reduces the cost of the joint problem without changing the modelled physics.
+- The proxy's bias depends on where ice is melting, so no single correction factor can remove it:
 
-For the full write-up, see `outputs/report/report.pdf` and the LaTeX source in `outputs/report/`.
+  | Source of melt | Error in global mean sea level change |
+  | --- | --- |
+  | Greenland | underestimated by about 5.8–8.2% |
+  | East Antarctica | underestimated by about 0.5–2% |
+  | West Antarctica | overestimated by about 1–2% |
 
-## Method In Brief
+- In 261 synthetic twin experiments, the true value fell within one standard deviation of the estimate 60.5% of the time for the Bayesian inversion, and 14.6% for the proxy.
+- Ice thickness change, firn compaction and ocean dynamic topography can be separated by inverting altimetry over the ocean and ice together with GRACE gravity data. These tests also use synthetic observations.
+- Factorising the joint forward operator cuts its computational cost by a factor of three without approximation.
 
-Traditional global mean sea level estimates from satellite altimetry often average sea surface height change over the ocean and apply approximate corrections. This project studies the error in that approach and instead uses the full sea-level fingerprint physics linking ice mass loss, gravitational redistribution, solid Earth deformation, and the sea surface.
+## Repository layout
 
-The central inversion framework is Bayesian and function-space based:
+| Path | Contents |
+| --- | --- |
+| [`notebooks/`](notebooks/) | Nine notebooks covering the main methods and figures, in order |
+| [`src/project/`](src/project/) | Forward operators, including the factored joint operator, plus plotting and statistics helpers |
+| [`src/pyslfp_extras/`](src/pyslfp_extras/) | Ice sheet, firn and ocean dynamics priors, altimetry sampling and sea level operators |
+| [`src/pygeoinf_extras/`](src/pygeoinf_extras/) | Point-averaging operators, plots and statistics for Gaussian measures |
+| [`work/`](work/) | Numbered experiment scripts, roughly in the order they were developed |
+| [`da_work/`](da_work/) | Random field examples from my supervisor |
+| [`outputs/report/`](outputs/report/) | LaTeX source, figures and PDF of the report |
+| [`outputs/poster/`](outputs/poster/) | Conference poster, its figures and supplementary plots |
+| [`log.md`](log.md) | Development log |
 
-- priors are defined as Gaussian measures over spatial fields
-- forward operators map ice and ocean signals into satellite-style observations
-- posteriors are propagated through the full sea-level physics
-- uncertainty is treated as part of the inference, not as an afterthought
+### Experiments
 
-Later stages extend the model space to infer multiple coupled signals jointly:
+| Directory in `work/` | Topic |
+| --- | --- |
+| `00_whole_ice_sheets` to `03_major_source_mixing` | Error in the proxy, by ice source, altimetry resolution and mixture of sources |
+| `04_other_signal_effects` | Ocean dynamic topography |
+| `05_learning_inversions` | Small `pygeoinf` examples |
+| `06_altimetry_sampling` | Satellite-style sampling of gridded fields |
+| `07_implementing_inversion` | Ice-only inversion of synthetic and observed altimetry, and [batch sensitivity runs](work/07_implementing_inversion/error/sensitivity_runner/README.md) |
+| `08_joint_inversion`, `08a_small_joint_inversion` | Joint inversion for ice, firn and ocean dynamics |
+| `09_ice_depth_profiles`, `11_realistic_ice` | Ice density profiles and thickness-dependent ice and firn priors |
+| `10_time_series_inversion` | Inversion of an altimetry time series |
+| `12_gmsl_averaging_comparison` | Methods of averaging sea level over the ocean |
+| `13_knockout_test` | Joint inversion with each data source removed in turn |
+| `14_grace_joint_inversion` | Joint inversion with GRACE, and its knockout tests |
+| `15_regional_comparison` | Greenland and Antarctica compared |
+| `99_data_set_generators` | Altimetry download and processing |
+| `99_plotting` | Report figures, exported from the notebooks |
+| `figure_generation` | Poster figures |
 
-- ice thickness change
-- firn compaction
-- ocean dynamic topography
-- GRACE-informed mass constraints in follow-on experiments
+## Setup
 
-## Repository Structure
+Large files (PDFs, images and `.npz` data) are stored with [Git LFS](https://git-lfs.com), so install it before cloning.
 
-### Core Code
-
-- `src/project/`: project-specific reusable operators, plotting helpers, projections, and the factored forward operator used in joint inversion experiments
-- `src/pyslfp_extras/`: extensions around `pyslfp`, including altimetry sampling, GMSL operators, ice-sheet change models, and ocean-dynamics models
-- `src/pygeoinf_extras/`: smaller helper operators, plotting, and statistical utilities built around `pygeoinf`
-
-### Experiments And Analysis
-
-- `work/`: numbered experiment directories, roughly following the scientific development of the project
-- `notebooks/`: chapter-style notebooks that present the main ideas and figures more readably than the raw experiment scripts
-- `da_work/`: supervisor-provided exploratory code and discussion material
-
-### Outputs
-
-- `outputs/report/`: final report source, figures, and compiled PDF
-- `outputs/poster/`: poster materials
-- `outputs/poster_sups/`: supplementary poster figures
-
-## How The Work Is Organised
-
-The `work/` directory is best read as a research log in code form rather than as a single polished pipeline.
-
-Representative stages:
-
-- `work/00_whole_ice_sheets/`: early whole-ice-sheet error experiments
-- `work/01_major_source/`: source-specific bias analysis for major ice sheets
-- `work/03_major_source_mixing/`: mixed-source experiments
-- `work/04_other_signal_effects/`: ocean-dynamic and related signal effects
-- `work/06_altimetry_sampling/`: converting gridded fields into satellite-style sampling
-- `work/07_implementing_inversion/`: core inversion experiments, including sensitivity work
-- `work/08_joint_inversion/` and `work/08a_small_joint_inversion/`: coupled inversion over multiple signals
-- `work/10_time_series_inversion/`: early time-series experiments
-- `work/11_realistic_ice/`: more physically motivated ice priors
-- `work/13_knockout_test/` and `work/14_grace_joint_inversion/`: information-content and GRACE-coupled tests
-- `work/15_regional_comparison/`: later comparison work
-- `work/99_plotting/`: plotting scripts used to produce report figures
-
-## Best Entry Points
-
-If you want the clearest route through the project, start here:
-
-1. `outputs/report/report.pdf` for the complete scientific narrative.
-2. `notebooks/01 - Sea Surface Height.ipynb` through `notebooks/09 - Truth-Prior Cross Test.ipynb` for the main computational story in notebook form.
-3. `src/pyslfp_extras/` and `src/project/` for the reusable implementation.
-4. `work/07_implementing_inversion/`, `work/08_joint_inversion/`, and `work/14_grace_joint_inversion/` for the main inversion scripts.
-
-## Getting Started
-
-This project is configured as a Python package with source under `src/`.
-
-Requirements:
-
-- Python `>=3.14`
-- `uv` for environment and dependency management
-
-Install dependencies:
+The project needs Python 3.14, [`uv`](https://docs.astral.sh/uv/) and GMT (used by `pygmt`). The Nix flake provides `uv`, GMT and TeX Live:
 
 ```bash
+nix develop    # or `direnv allow`, to load it automatically
 uv sync
 ```
 
-Optional development tools are defined in the `dev` dependency group.
+Without Nix, install `uv` and GMT yourself, then run `uv sync`.
 
-## Reproducing Parts Of The Project
+## Running the code
 
-This repository does not expose one single end-to-end command for all results. Instead, reproduction is split across notebooks and experiment scripts.
+Start with the notebooks:
 
-Practical routes:
+```bash
+uv run jupyter notebook notebooks/
+```
 
-1. Use the notebooks in `notebooks/` for the most readable walkthrough of the main methods and figures.
-2. Use `work/99_plotting/` to regenerate many report-ready figures from saved experiment outputs.
-3. Use scripts in `work/07_implementing_inversion/` and `work/08_joint_inversion/` for the main synthetic inversion workflows.
-4. Use `work/07_implementing_inversion/error/sensitivity_runner/README.md` for the sensitivity batch workflow.
+The scripts in `work/` are research code, not a single pipeline. Most read and write files relative to the current directory, so run each from its own folder:
 
-Because many scripts reflect iterative research development, some are intended for targeted reruns rather than turnkey execution from a clean checkout.
+```bash
+cd work/14_grace_joint_inversion
+mkdir -p figs figs1
+uv run python knockout_test.py
+```
 
-## Notebooks And Report
+Some things to know before running them:
 
-The notebooks roughly mirror the conceptual progression of the project:
+- Many scripts save to a `figs/` or `figures/` folder that must already exist.
+- The high-resolution inversions are slow.
+- The poster scripts that import `Part_III_Project` use an earlier version of the package and no longer run.
 
-- `01 - Sea Surface Height`: sea level versus sea surface height
-- `02 - Major Sources`: source-dependent fingerprint errors
-- `03 - Ocean Dynamics`: non-ice ocean signals
-- `04 - Ice and Firn`: separating thickness and firn effects
-- `05 - Altimetry Sampling`: observation modelling
-- `06 - Simple Inversion`: first inversion examples
-- `07 - Inversion Sensitivity`: prior and parameter sensitivity
-- `08 - Joint Inversion`: coupled multi-signal inversion
-- `09 - Truth-Prior Cross Test`: robustness checks
+### Altimetry data
 
-Report source is organised under `outputs/report/parts/` with separate files for abstract, introduction, methods, results, discussion, and conclusion.
+The processed fields used by the ocean dynamics prior are included. The scripts that use observed altimetry (`07_implementing_inversion/true_data`, `10_time_series_inversion` and `04_other_signal_effects/rms_duacs.py`) also need `data/duacs/duacs_annual.nc`, which is not tracked. To create it, with a free [Copernicus Marine](https://marine.copernicus.eu) account:
 
-## Dependencies And Related Packages
+```bash
+uv run copernicusmarine login
+cd work/99_data_set_generators
+uv run python download_DUACS.py
+mkdir -p ../../data/duacs
+mv duacs_annual.nc ../../data/duacs/
+```
 
-This work builds directly on:
+### Building the report
 
-- [`pygeoinf`](https://github.com/da380/pygeoinf): Bayesian inverse problems on Hilbert spaces
-- [`pyslfp`](https://github.com/da380/pyslfp): sea-level fingerprint physics and operators
+```bash
+cd outputs/report
+latexmk -pdf report.tex
+```
 
-Other core scientific dependencies are listed in `pyproject.toml` and include `numpy`, `matplotlib`, `pandas`, `xarray`, `netcdf4`, `seaborn`, `pygmt`, and related tooling.
+This overwrites the tracked `report.pdf`. [`copy_report_pdfs.sh`](copy_report_pdfs.sh) copies every PDF under `work/` and `notebooks/figures/` into the report's figures folder, overwriting files with the same name.
