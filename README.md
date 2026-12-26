@@ -6,6 +6,10 @@ This project presents a method for understanding ice-driven sea level change usi
 
 <img src="docs/sl_and_ssh.png" alt="Diagram of a satellite above the ocean, showing SL measured from the crust and SSH measured from the reference ellipsoid" width="50%">
 
+<img src="docs/fingerprint.png" alt="Diagram of an ice load on the coast before and after melting, showing the crust rebounding, sea level falling nearby and rising far away" width="50%">
+
+*The sea level fingerprint of ice loss. Close to the ice, the crust rebounds and the weaker gravitational attraction lowers SL, while SL rises in the far field. GMSL is global mean sea level.*
+
 Traditional methods for estimating global mean sea level change use SSH change as a proxy for SL change. However, this neglects the full physics and introduces an error that varies with the source of the ice melt. This project quantifies that error, then takes a more principled approach: a Bayesian inversion that recovers the spatial pattern of ice thickness change from altimetry using the full sea level physics, with uncertainty quantified throughout.
 
 <img src="docs/greenland_error.png" alt="World map of SSH change minus SL change, with the largest values in the ocean around southern Greenland" width="50%">
@@ -31,6 +35,10 @@ The full report is available as a [smaller PDF](https://github.com/0thomashollan
 This means that no single scalar factor can correct for it, as the correction would itself depend on the unknown distribution of ice change. See [notebook 02](notebooks/02%20-%20Major%20Sources.ipynb) and [`work/01_major_source`](work/01_major_source/).
 
 **The Bayesian inversion gives better-calibrated uncertainties.** Across 261 synthetic twin experiments, 60.5% of true values fall within one posterior standard deviation, compared to 14.6% under the proxy method. For comparison, about 68% would be expected from perfectly calibrated Gaussian uncertainties. See [`work/07_implementing_inversion/error/single case`](work/07_implementing_inversion/error/single%20case/).
+
+<img src="docs/greenland_true.png" alt="Map of the true ice thickness change over Greenland in a synthetic test" width="49%"> <img src="docs/greenland_recovered.png" alt="Map of the ice thickness change recovered by the inversion, with a similar pattern to the true map" width="49%">
+
+*Synthetic test of the inversion over Greenland: true ice thickness change (left) and posterior expectation recovered from SSH altimetry alone (right). Red is thickening and blue is thinning, on the same scale in both maps.*
 
 <img src="docs/z_scores.png" alt="Distributions of z-scores, narrow for the Bayesian inversion and wide for the proxy method" width="50%">
 
