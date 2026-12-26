@@ -207,8 +207,8 @@ cbar_error.set_label(
 
 
 # %%
-# save all the figures at 600 dpi in ../../outputs/posters/AutomatedFigures/
-output_path = "../../outputs/poster/AutomatedFigures/Simple/"
+# save all the figures at 600 dpi in ../../poster/AutomatedFigures/
+output_path = "../../poster/AutomatedFigures/Simple/"
 fig_ice.savefig(
     output_path + "1-ice_change.png",
     dpi=600,

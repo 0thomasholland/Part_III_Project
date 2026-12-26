@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DEST_DIR="$ROOT_DIR/outputs/report/figures"
+DEST_DIR="$ROOT_DIR/report/figures"
 
 SOURCE_DIRS=(
   "$ROOT_DIR/work"

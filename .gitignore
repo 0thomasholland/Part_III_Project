@@ -80,8 +80,8 @@ __pypackages__/
 
 scratch/
 
-outputs/report/report.bcf-SAVE-ERROR
-outputs/report/style_guide.md
+report/report.bcf-SAVE-ERROR
+report/style_guide.md
 
 # Nix
 .direnv/
@@ -89,6 +89,6 @@ outputs/report/style_guide.md
 # Large altimetry series, rebuilt by work/99_data_set_generators/download_DUACS.py
 src/pyslfp_extras/data/altimetry/sla_monthly_*.npz
 
-# Exported figures; the tracked copies are in outputs/report/figures
+# Exported figures; the tracked copies are in report/figures
 work/99_plotting/figures/
 notebooks/figures/

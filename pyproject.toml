@@ -68,5 +68,6 @@ python-version = "3.14"
 exclude = [
     ".venv",
     ".git",
-    "outputs"
+    "report",
+    "poster",
 ]

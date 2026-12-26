@@ -21,7 +21,7 @@ from pyslfp_extras.ocean_dynamics import (
 
 mpl.rcParams["font.size"] = 24
 mpl.rcParams["figure.dpi"] = 600
-output_dir = "../../outputs/poster/AutomatedFigures/Distributions_Flow"
+output_dir = "../../poster/AutomatedFigures/Distributions_Flow"
 
 # print working dir
 import os
