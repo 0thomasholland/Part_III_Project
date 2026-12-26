@@ -21,8 +21,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 from joblib import Parallel, delayed
 from pygeoinf import (
-    BlockDiagonalLinearOperator,
-    BlockLinearOperator,
     CGMatrixSolver,
     EigenSolver,
     EuclideanSpace,
@@ -35,14 +33,14 @@ from pygeoinf import (
 from pyslfp import (
     FingerPrint,
     IceModel,
-    sea_level_change_to_load_operator,
-    sea_surface_height_operator,
 )
-from pyslfp.operators import grace_operator
 from scipy import stats
 from tqdm import tqdm
 
 from project import colors
+from project.factored_forward_operator import (
+    build_factored_forward_operator,
+)
 from pygeoinf_extras import standard_dev
 from pygeoinf_extras.plots import plot_bivariate_corner
 from pyslfp_extras.altimetry import GridPoints
@@ -117,151 +115,60 @@ ice_altimetry = GridPoints.ice(fp, 15.0)
 
 # %%
 # =============================================================================
-# Build shared intermediate operators (F_middle, L_right, and row components)
-#
-# The factored structure is:  forward_op = P_left @ F_middle @ L_right
-#
-# F_middle and L_right are shared across all knockout variants.
-# Only P_left changes (by selecting which observation rows to include).
+# Forward operators: one per variant, each leaving out one observation type
 # =============================================================================
 
-load_space = fp_op.domain
-response_space = fp_op.codomain
-ice_space = ice.ice_thickness.domain
-firn_space = ice.firn_thickness.domain
-odt_space = odt.height_measure.domain
-
-F = fp_op
-S = sea_surface_height_operator(fp, response_space)
-slc_proj = response_space.subspace_projection(0)
-slc_space = slc_proj.codomain
-
-L_I = ice.ice_thickness_to_load_operator
-L_F = ice.firn_thickness_to_load_operator
-L_W = sea_level_change_to_load_operator(fp, load_space)
-
-# Point evaluation operators (full resolution)
-P_S_ssh = ssh_altimetry.point_evaluation_operator(
-    S.codomain
-)
-P_S_odt = ssh_altimetry.point_evaluation_operator(odt_space)
-P_I_ice = ice_altimetry.point_evaluation_operator(ice_space)
-P_I_firn = ice_altimetry.point_evaluation_operator(
-    firn_space
-)
-grace_op = grace_operator(
-    response_space, grace_observation_degree
-)
-
-id_odt = odt_space.identity_operator()
-id_ice = ice_space.identity_operator()
-id_firn = firn_space.identity_operator()
-
-ssh_obs = P_S_ssh.codomain
-ice_obs = P_I_ice.codomain
-grace_obs = grace_op.codomain
-
-# == L_right (4×3): shared ==
-L_right = BlockLinearOperator(
-    [
-        [L_I, L_F, L_W],
-        [
-            ice_space.zero_operator(codomain=odt_space),
-            firn_space.zero_operator(codomain=odt_space),
-            id_odt,
-        ],
-        [
-            id_ice,
-            firn_space.zero_operator(codomain=ice_space),
-            odt_space.zero_operator(codomain=ice_space),
-        ],
-        [
-            ice_space.zero_operator(codomain=firn_space),
-            id_firn,
-            odt_space.zero_operator(codomain=firn_space),
-        ],
-    ]
-)
-
-# == F_middle (4×4 block diagonal): shared ==
-F_middle = BlockDiagonalLinearOperator(
-    [F, id_odt, id_ice, id_firn]
-)
-
-# == Individual rows of P_left ==
-# Each row is a list of 4 column entries mapping
-# [response_space, odt_space, ice_space, firn_space] -> obs_space
-row_ssh = [
-    P_S_ssh @ S,
-    P_S_odt,
-    ice_space.zero_operator(codomain=ssh_obs),
-    firn_space.zero_operator(codomain=ssh_obs),
-]
-row_ice = [
-    response_space.zero_operator(codomain=ice_obs),
-    odt_space.zero_operator(codomain=ice_obs),
-    P_I_ice,
-    P_I_firn,
-]
-row_grace = [
-    grace_op,
-    odt_space.zero_operator(codomain=grace_obs),
-    ice_space.zero_operator(codomain=grace_obs),
-    firn_space.zero_operator(codomain=grace_obs),
-]
-
-# Per-row data error measures
-err_ssh = GaussianMeasure.from_standard_deviation(
-    ssh_obs, measure_error_std
-)
-err_ice = GaussianMeasure.from_standard_deviation(
-    ice_obs, measure_error_std
-)
-err_grace = GaussianMeasure.from_standard_deviation(
-    grace_obs, grace_std
-)
+observations = {
+    "ssh_altimetry": ssh_altimetry,
+    "ice_altimetry": ice_altimetry,
+    "grace_observation_degree": grace_observation_degree,
+}
+precon_observations = {
+    "ssh_altimetry": ssh_altimetry.coords,
+    "ice_altimetry": ice_altimetry.coords,
+    "grace_observation_degree": grace_observation_degree,
+}
+error_stds = {
+    "ssh_altimetry": measure_error_std,
+    "ice_altimetry": measure_error_std,
+    "grace_observation_degree": grace_std,
+}
 
 
-def build_variant(selected_rows, selected_errors):
-    """
-    Build a forward operator and data error for the given subset of rows.
-
-    Parameters
-    ----------
-    selected_rows : list of lists
-        Each element is a P_left row (list of 4 column entries).
-    selected_errors : list of GaussianMeasure
-        Per-row data error measures matching selected_rows.
-
-    Returns
-    -------
-    forward_op : LinearOperator
-    data_error : GaussianMeasure
-    """
-    p_left = BlockLinearOperator(selected_rows)
-    forward_op = p_left @ F_middle @ L_right
+def build_variant(knocked_out=None):
+    """Return (forward operator, data error) without one observation type."""
+    kept = [k for k in observations if k != knocked_out]
+    forward_op = build_factored_forward_operator(
+        fp,
+        fp_op,
+        ice,
+        odt,
+        **{k: observations[k] for k in kept},
+    )
     data_error = GaussianMeasure.from_direct_sum(
-        selected_errors
+        [
+            GaussianMeasure.from_standard_deviation(
+                space, error_stds[k]
+            )
+            for k, space in zip(
+                kept,
+                forward_op.codomain.subspaces,
+                strict=True,
+            )
+        ]
     )
     return forward_op, data_error
 
 
-# Build the five variants
-forward_op_full, data_error_full = build_variant(
-    [row_ssh, row_ice, row_grace],
-    [err_ssh, err_ice, err_grace],
-)
+forward_op_full, data_error_full = build_variant()
 forward_op_no_ssh, data_error_no_ssh = build_variant(
-    [row_ice, row_grace],
-    [err_ice, err_grace],
+    "ssh_altimetry"
 )
 forward_op_no_ice, data_error_no_ice = build_variant(
-    [row_ssh, row_grace],
-    [err_ssh, err_grace],
+    "ice_altimetry"
 )
 forward_op_no_grace, data_error_no_grace = build_variant(
-    [row_ssh, row_ice],
-    [err_ssh, err_ice],
+    "grace_observation_degree"
 )
 
 # %%
@@ -354,132 +261,21 @@ precon_model_prior = GaussianMeasure.from_direct_sum(
     ]
 )
 
-# Low-res shared operators
-precon_load_space = precon_fp_op.domain
-precon_response_space = precon_fp_op.codomain
-precon_ice_space = precon_ice.ice_thickness.domain
-precon_firn_space = precon_ice.firn_thickness.domain
-precon_odt_space = precon_odt.height_measure.domain
-
-precon_F = precon_fp_op
-precon_S = sea_surface_height_operator(
-    precon_fp, precon_response_space
-)
-precon_slc_proj = precon_response_space.subspace_projection(
-    0
-)
-precon_slc_space = precon_slc_proj.codomain
-
-precon_L_I = precon_ice.ice_thickness_to_load_operator
-precon_L_F = precon_ice.firn_thickness_to_load_operator
-precon_L_W = sea_level_change_to_load_operator(
-    precon_fp, precon_load_space
-)
-
-# Evaluate at full-resolution coordinates
-precon_P_S_ssh = (
-    precon_S.codomain.point_evaluation_operator(
-        ssh_altimetry.coords
-    )
-)
-precon_P_S_odt = precon_odt_space.point_evaluation_operator(
-    ssh_altimetry.coords
-)
-precon_P_I_ice = precon_ice_space.point_evaluation_operator(
-    ice_altimetry.coords
-)
-precon_P_I_firn = (
-    precon_firn_space.point_evaluation_operator(
-        ice_altimetry.coords
-    )
-)
-precon_grace_op = grace_operator(
-    precon_response_space, grace_observation_degree
-)
-
-precon_id_odt = precon_odt_space.identity_operator()
-precon_id_ice = precon_ice_space.identity_operator()
-precon_id_firn = precon_firn_space.identity_operator()
-
-precon_L_right = BlockLinearOperator(
-    [
-        [precon_L_I, precon_L_F, precon_L_W],
-        [
-            precon_ice_space.zero_operator(
-                codomain=precon_odt_space
-            ),
-            precon_firn_space.zero_operator(
-                codomain=precon_odt_space
-            ),
-            precon_id_odt,
-        ],
-        [
-            precon_id_ice,
-            precon_firn_space.zero_operator(
-                codomain=precon_ice_space
-            ),
-            precon_odt_space.zero_operator(
-                codomain=precon_ice_space
-            ),
-        ],
-        [
-            precon_ice_space.zero_operator(
-                codomain=precon_firn_space
-            ),
-            precon_id_firn,
-            precon_odt_space.zero_operator(
-                codomain=precon_firn_space
-            ),
-        ],
-    ]
-)
-
-precon_F_middle = BlockDiagonalLinearOperator(
-    [precon_F, precon_id_odt, precon_id_ice, precon_id_firn]
-)
-
-# Low-res P_left rows (sampling at full-res coords)
-precon_row_ssh = [
-    precon_P_S_ssh @ precon_S,
-    precon_P_S_odt,
-    precon_ice_space.zero_operator(
-        codomain=precon_P_S_ssh.codomain
-    ),
-    precon_firn_space.zero_operator(
-        codomain=precon_P_S_ssh.codomain
-    ),
-]
-precon_row_ice = [
-    precon_response_space.zero_operator(
-        codomain=precon_P_I_ice.codomain
-    ),
-    precon_odt_space.zero_operator(
-        codomain=precon_P_I_ice.codomain
-    ),
-    precon_P_I_ice,
-    precon_P_I_firn,
-]
-precon_row_grace = [
-    precon_grace_op,
-    precon_odt_space.zero_operator(
-        codomain=precon_grace_op.codomain
-    ),
-    precon_ice_space.zero_operator(
-        codomain=precon_grace_op.codomain
-    ),
-    precon_firn_space.zero_operator(
-        codomain=precon_grace_op.codomain
-    ),
-]
-
 
 def build_preconditioner(
-    selected_precon_rows, full_res_data_error, label
+    full_res_data_error, label, knocked_out=None
 ):
     """Build an approximate inverse normal operator at low resolution."""
-    p_left = BlockLinearOperator(selected_precon_rows)
-    precon_forward_op = (
-        p_left @ precon_F_middle @ precon_L_right
+    precon_forward_op = build_factored_forward_operator(
+        precon_fp,
+        precon_fp_op,
+        precon_ice,
+        precon_odt,
+        **{
+            k: v
+            for k, v in precon_observations.items()
+            if k != knocked_out
+        },
     )
     precon_problem = LinearForwardProblem(
         precon_forward_op,
@@ -496,24 +292,18 @@ def build_preconditioner(
 
 
 precon_inv_full = build_preconditioner(
-    [precon_row_ssh, precon_row_ice, precon_row_grace],
-    data_error_full,
-    "full",
+    data_error_full, "full"
 )
 precon_inv_no_ssh = build_preconditioner(
-    [precon_row_ice, precon_row_grace],
-    data_error_no_ssh,
-    "no SSH altimetry",
+    data_error_no_ssh, "no SSH altimetry", "ssh_altimetry"
 )
 precon_inv_no_ice = build_preconditioner(
-    [precon_row_ssh, precon_row_grace],
-    data_error_no_ice,
-    "no ice altimetry",
+    data_error_no_ice, "no ice altimetry", "ice_altimetry"
 )
 precon_inv_no_grace = build_preconditioner(
-    [precon_row_ssh, precon_row_ice],
     data_error_no_grace,
     "no GRACE",
+    "grace_observation_degree",
 )
 
 # %%

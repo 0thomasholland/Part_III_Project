@@ -11,7 +11,6 @@ import os
 import matplotlib.pyplot as plt
 import numpy as np
 from pygeoinf import (
-    BlockDiagonalLinearOperator,
     BlockLinearOperator,
     CGMatrixSolver,
     EigenSolver,
@@ -25,15 +24,14 @@ from pyslfp import (
     IceModel,
     averaging_operator,
     read_gloss_tide_gauge_data,
-    sea_level_change_to_load_operator,
-    sea_surface_height_operator,
-    tide_gauge_operator,
 )
-from pyslfp.operators import grace_operator
 from scipy import stats
 from tqdm import tqdm
 
 from project import colors
+from project.factored_forward_operator import (
+    build_factored_forward_operator,
+)
 from pyslfp_extras.altimetry import GridPoints
 from pyslfp_extras.ice_thickness import IceSheetChange
 from pyslfp_extras.ocean_dynamics import OceanDynamics
@@ -292,125 +290,22 @@ model_prior_c = GaussianMeasure.from_direct_sum(
     ]
 )
 
-tide_op_c = tide_gauge_operator(
-    ice_c.load_to_slc_operator.codomain, tide_gauge_points
+forward_op_c = build_factored_forward_operator(
+    fp,
+    fp_op,
+    ice_c,
+    odt_c,
+    ssh_altimetry=ssh_altimetry,
+    ice_altimetry=ice_altimetry,
+    tide_gauge_points=tide_gauge_points,
+    grace_observation_degree=grace_obs_degree,
 )
-
-load_space_c = fp_op.domain
-response_space_c = fp_op.codomain
-S_c = sea_surface_height_operator(fp, response_space_c)
-slc_proj_c = response_space_c.subspace_projection(0)
-slc_space_c = slc_proj_c.codomain
-
-L_I_c = ice_c.ice_thickness_to_load_operator
-L_F_c = ice_c.firn_thickness_to_load_operator
-L_W_c = sea_level_change_to_load_operator(fp, load_space_c)
-
-P_S_ssh_c = ssh_altimetry.point_evaluation_operator(
-    S_c.codomain
-)
-P_S_odt_c = ssh_altimetry.point_evaluation_operator(
-    odt_c.height_measure.domain
-)
-P_T_slc_c = slc_space_c.point_evaluation_operator(
-    tide_gauge_points
-)
-P_T_odt_c = (
-    odt_c.height_measure.domain.point_evaluation_operator(
-        tide_gauge_points
-    )
-)
-P_I_ice_c = ice_altimetry.point_evaluation_operator(
-    ice_c.ice_thickness.domain
-)
-P_I_firn_c = ice_altimetry.point_evaluation_operator(
-    ice_c.firn_thickness.domain
-)
-grace_op_c = grace_operator(
-    response_space_c, grace_obs_degree
-)
-
-ice_space_c = ice_c.ice_thickness.domain
-firn_space_c = ice_c.firn_thickness.domain
-odt_space_c = odt_c.height_measure.domain
-ssh_obs_c = P_S_ssh_c.codomain
-tg_obs_c = P_T_slc_c.codomain
-ice_obs_c = P_I_ice_c.codomain
-grace_obs_c = grace_op_c.codomain
-
-id_odt_c = odt_space_c.identity_operator()
-id_ice_c = ice_space_c.identity_operator()
-id_firn_c = firn_space_c.identity_operator()
-
-L_right_c = BlockLinearOperator(
-    [
-        [L_I_c, L_F_c, L_W_c],
-        [
-            ice_space_c.zero_operator(codomain=odt_space_c),
-            firn_space_c.zero_operator(
-                codomain=odt_space_c
-            ),
-            id_odt_c,
-        ],
-        [
-            id_ice_c,
-            firn_space_c.zero_operator(
-                codomain=ice_space_c
-            ),
-            odt_space_c.zero_operator(codomain=ice_space_c),
-        ],
-        [
-            ice_space_c.zero_operator(
-                codomain=firn_space_c
-            ),
-            id_firn_c,
-            odt_space_c.zero_operator(
-                codomain=firn_space_c
-            ),
-        ],
-    ]
-)
-F_middle_c = BlockDiagonalLinearOperator(
-    [fp_op, id_odt_c, id_ice_c, id_firn_c]
-)
-P_left_c = BlockLinearOperator(
-    [
-        [
-            P_S_ssh_c @ S_c,
-            P_S_odt_c,
-            ice_space_c.zero_operator(codomain=ssh_obs_c),
-            firn_space_c.zero_operator(codomain=ssh_obs_c),
-        ],
-        [
-            P_T_slc_c @ slc_proj_c,
-            P_T_odt_c,
-            ice_space_c.zero_operator(codomain=tg_obs_c),
-            firn_space_c.zero_operator(codomain=tg_obs_c),
-        ],
-        [
-            response_space_c.zero_operator(
-                codomain=ice_obs_c
-            ),
-            odt_space_c.zero_operator(codomain=ice_obs_c),
-            P_I_ice_c,
-            P_I_firn_c,
-        ],
-        [
-            grace_op_c,
-            odt_space_c.zero_operator(codomain=grace_obs_c),
-            ice_space_c.zero_operator(codomain=grace_obs_c),
-            firn_space_c.zero_operator(
-                codomain=grace_obs_c
-            ),
-        ],
-    ]
-)
-forward_op_c = P_left_c @ F_middle_c @ L_right_c
 data_space_c = forward_op_c.codomain
 
 ssh_obs_space_c = data_space_c.subspaces[0]
 tg_obs_space_c = data_space_c.subspaces[1]
 ice_obs_space_c = data_space_c.subspaces[2]
+grace_obs_c = data_space_c.subspaces[3]
 
 data_error_c = GaussianMeasure.from_direct_sum(
     [
@@ -462,159 +357,15 @@ precon_model_prior_c = GaussianMeasure.from_direct_sum(
         precon_odt_c.height_measure,
     ]
 )
-precon_tide_c = tide_gauge_operator(
-    precon_ice_c.load_to_slc_operator.codomain,
-    tide_gauge_points,
-)
-
-precon_load_space_c = precon_fp_op.domain
-precon_response_space_c = precon_fp_op.codomain
-precon_S_c = sea_surface_height_operator(
-    precon_fp, precon_response_space_c
-)
-precon_slc_proj_c = (
-    precon_response_space_c.subspace_projection(0)
-)
-precon_slc_space_c = precon_slc_proj_c.codomain
-precon_L_I_c = precon_ice_c.ice_thickness_to_load_operator
-precon_L_F_c = precon_ice_c.firn_thickness_to_load_operator
-precon_L_W_c = sea_level_change_to_load_operator(
-    precon_fp, precon_load_space_c
-)
-precon_ice_space_c = precon_ice_c.ice_thickness.domain
-precon_firn_space_c = precon_ice_c.firn_thickness.domain
-precon_odt_space_c = precon_odt_c.height_measure.domain
-precon_id_odt_c = precon_odt_space_c.identity_operator()
-precon_id_ice_c = precon_ice_space_c.identity_operator()
-precon_id_firn_c = precon_firn_space_c.identity_operator()
-
-precon_P_S_ssh_c = (
-    precon_S_c.codomain.point_evaluation_operator(
-        ssh_altimetry.coords
-    )
-)
-precon_P_S_odt_c = (
-    precon_odt_space_c.point_evaluation_operator(
-        ssh_altimetry.coords
-    )
-)
-precon_P_T_slc_c = (
-    precon_slc_space_c.point_evaluation_operator(
-        tide_gauge_points
-    )
-)
-precon_P_T_odt_c = (
-    precon_odt_space_c.point_evaluation_operator(
-        tide_gauge_points
-    )
-)
-precon_P_I_ice_c = (
-    precon_ice_space_c.point_evaluation_operator(
-        ice_altimetry.coords
-    )
-)
-precon_P_I_firn_c = (
-    precon_firn_space_c.point_evaluation_operator(
-        ice_altimetry.coords
-    )
-)
-precon_grace_op_c = grace_operator(
-    precon_response_space_c, grace_obs_degree
-)
-
-precon_ssh_obs_c = precon_P_S_ssh_c.codomain
-precon_tg_obs_c = precon_P_T_slc_c.codomain
-precon_ice_obs_c = precon_P_I_ice_c.codomain
-precon_grace_obs_c = precon_grace_op_c.codomain
-
-precon_L_right_c = BlockLinearOperator(
-    [
-        [precon_L_I_c, precon_L_F_c, precon_L_W_c],
-        [
-            precon_ice_space_c.zero_operator(
-                codomain=precon_odt_space_c
-            ),
-            precon_firn_space_c.zero_operator(
-                codomain=precon_odt_space_c
-            ),
-            precon_id_odt_c,
-        ],
-        [
-            precon_id_ice_c,
-            precon_firn_space_c.zero_operator(
-                codomain=precon_ice_space_c
-            ),
-            precon_odt_space_c.zero_operator(
-                codomain=precon_ice_space_c
-            ),
-        ],
-        [
-            precon_ice_space_c.zero_operator(
-                codomain=precon_firn_space_c
-            ),
-            precon_id_firn_c,
-            precon_odt_space_c.zero_operator(
-                codomain=precon_firn_space_c
-            ),
-        ],
-    ]
-)
-precon_F_middle_c = BlockDiagonalLinearOperator(
-    [
-        precon_fp_op,
-        precon_id_odt_c,
-        precon_id_ice_c,
-        precon_id_firn_c,
-    ]
-)
-precon_P_left_c = BlockLinearOperator(
-    [
-        [
-            precon_P_S_ssh_c @ precon_S_c,
-            precon_P_S_odt_c,
-            precon_ice_space_c.zero_operator(
-                codomain=precon_ssh_obs_c
-            ),
-            precon_firn_space_c.zero_operator(
-                codomain=precon_ssh_obs_c
-            ),
-        ],
-        [
-            precon_P_T_slc_c @ precon_slc_proj_c,
-            precon_P_T_odt_c,
-            precon_ice_space_c.zero_operator(
-                codomain=precon_tg_obs_c
-            ),
-            precon_firn_space_c.zero_operator(
-                codomain=precon_tg_obs_c
-            ),
-        ],
-        [
-            precon_response_space_c.zero_operator(
-                codomain=precon_ice_obs_c
-            ),
-            precon_odt_space_c.zero_operator(
-                codomain=precon_ice_obs_c
-            ),
-            precon_P_I_ice_c,
-            precon_P_I_firn_c,
-        ],
-        [
-            precon_grace_op_c,
-            precon_odt_space_c.zero_operator(
-                codomain=precon_grace_obs_c
-            ),
-            precon_ice_space_c.zero_operator(
-                codomain=precon_grace_obs_c
-            ),
-            precon_firn_space_c.zero_operator(
-                codomain=precon_grace_obs_c
-            ),
-        ],
-    ]
-)
-precon_forward_op_c = (
-    precon_P_left_c @ precon_F_middle_c @ precon_L_right_c
+precon_forward_op_c = build_factored_forward_operator(
+    precon_fp,
+    precon_fp_op,
+    precon_ice_c,
+    precon_odt_c,
+    ssh_altimetry=ssh_altimetry.coords,
+    ice_altimetry=ice_altimetry.coords,
+    tide_gauge_points=tide_gauge_points,
+    grace_observation_degree=grace_obs_degree,
 )
 
 precon_inv_c = LinearBayesianInversion(

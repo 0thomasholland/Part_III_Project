@@ -2,18 +2,16 @@
 # Factored forward operator (eq 23)
 # =============================================================================
 #
-# The original 3×3 block operator (eq 22):
+# The forward operator maps (ice thickness, firn thickness, ocean dynamic
+# topography) to the observations. It is factored as
 #
-#   [[P_S·S·F·L_I,  P_S·S·F·L_F,  P_S·(S·F·L_W + 1)],
-#    [P_T·F·L_I,    P_T·F·L_I,    P_T·(F·L_W + 1)  ],
-#    [P_I,           P_I,           0                  ]]
+#   P_left @ F_middle @ L_right
 #
-# is factored as  P_left @ F_middle @ L_right  where the expensive
-# fingerprint F appears only once in the block-diagonal F_middle.
+# so that the expensive fingerprint F appears only once.
 #
-#   P_left  (3×4):  point evaluation / SSH / SLC extraction
-#   F_middle(4×4):  block_diag(F, I, I, I)
-#   L_right (4×3):  load operators + routing permutation
+#   L_right  (4×3):  load operators + routing permutation
+#   F_middle (4×4):  block_diag(F, I_odt, I_ice, I_firn)
+#   P_left   (n×4):  one row per observation type
 # =============================================================================
 
 from pygeoinf import (
@@ -24,6 +22,15 @@ from pyslfp import (
     sea_level_change_to_load_operator,
     sea_surface_height_operator,
 )
+from pyslfp.operators import grace_operator
+
+from pyslfp_extras.altimetry import GridPoints
+
+
+def _point_evaluation(points, space):
+    if isinstance(points, GridPoints):
+        return points.point_evaluation_operator(space)
+    return space.point_evaluation_operator(points)
 
 
 def build_factored_forward_operator(
@@ -31,14 +38,19 @@ def build_factored_forward_operator(
     fp_op,
     ice,
     odt,
-    ssh_altimetry,
-    ice_altimetry,
-    tide_gauge_points,
+    ssh_altimetry=None,
+    ice_altimetry=None,
+    tide_gauge_points=None,
+    grace_observation_degree=None,
 ):
     """
-    Build the forward operator in the factored form:
+    Build the factored joint forward operator.
 
-        forward_operator = P_left @ F_middle @ L_right
+    Each observation type is optional. Those given become rows of the
+    operator in this order: SSH altimetry, tide gauges, ice altimetry, GRACE.
+
+    For a low-resolution preconditioner, pass the low-resolution models with
+    the coordinates of the full-resolution points (``GridPoints.coords``).
 
     Parameters
     ----------
@@ -49,12 +61,11 @@ def build_factored_forward_operator(
     ice : IceSheetChange
         Must have include_firn=True.
     odt : OceanDynamics
-    ssh_altimetry : GridPoints
-        SSH altimetry observation locations.
-    ice_altimetry : GridPoints
-        Ice altimetry observation locations.
+    ssh_altimetry, ice_altimetry : GridPoints or list of (lat, lon)
+        Altimetry observation locations.
     tide_gauge_points : list of (lat, lon)
-        Tide gauge locations.
+    grace_observation_degree : int
+        Maximum spherical harmonic degree observed by GRACE.
 
     Returns
     -------
@@ -62,224 +73,31 @@ def build_factored_forward_operator(
     """
 
     # -- Spaces --
-    load_space = fp_op.domain
     response_space = fp_op.codomain
     ice_space = ice.ice_thickness.domain
     firn_space = ice.firn_thickness.domain
     odt_space = odt.height_measure.domain
+    middle_spaces = [
+        response_space,
+        odt_space,
+        ice_space,
+        firn_space,
+    ]
 
-    # -- Component operators --
-    F = fp_op
-    S = sea_surface_height_operator(fp, response_space)
-    slc_proj = response_space.subspace_projection(0)
-    slc_space = slc_proj.codomain
-
-    L_I = ice.ice_thickness_to_load_operator
-    L_F = ice.firn_thickness_to_load_operator
-    L_W = sea_level_change_to_load_operator(fp, load_space)
-
-    # -- Point evaluation operators --
-    P_S_ssh = ssh_altimetry.point_evaluation_operator(
-        S.codomain
-    )
-    P_S_odt = ssh_altimetry.point_evaluation_operator(
-        odt_space
-    )
-
-    # Tide gauge sampling — use point evaluation on SLC and ODT spaces
-    # directly, rather than pyslfp.tide_gauge_operator which requires
-    # a HilbertSpaceDirectSum (the full response space).
-    P_T_slc = slc_space.point_evaluation_operator(
-        tide_gauge_points
-    )
-    P_T_odt = odt_space.point_evaluation_operator(
-        tide_gauge_points
-    )
-
-    P_I_ice = ice_altimetry.point_evaluation_operator(
-        ice_space
-    )
-    P_I_firn = ice_altimetry.point_evaluation_operator(
-        firn_space
-    )
-
-    # -- Identities --
     id_odt = odt_space.identity_operator()
     id_ice = ice_space.identity_operator()
     id_firn = firn_space.identity_operator()
 
-    # -- Observation spaces --
-    ssh_obs = P_S_ssh.codomain
-    tg_obs = P_T_slc.codomain
-    ice_obs = P_I_ice.codomain
-
-    # == L_right (4×3) ==
-    # [[L_I,  L_F,  L_W],     -> load
-    #  [0,    0,    I  ],     -> odt
-    #  [I,    0,    0  ],     -> ice
-    #  [0,    I,    0  ]]     -> firn
-    L_right = BlockLinearOperator(
-        [
-            [L_I, L_F, L_W],
-            [
-                ice_space.zero_operator(codomain=odt_space),
-                firn_space.zero_operator(
-                    codomain=odt_space
-                ),
-                id_odt,
-            ],
-            [
-                id_ice,
-                firn_space.zero_operator(
-                    codomain=ice_space
-                ),
-                odt_space.zero_operator(codomain=ice_space),
-            ],
-            [
-                ice_space.zero_operator(
-                    codomain=firn_space
-                ),
-                id_firn,
-                odt_space.zero_operator(
-                    codomain=firn_space
-                ),
-            ],
-        ]
-    )
-
-    # == F_middle (4×4 block diagonal) ==
-    # diag(F, I_odt, I_ice, I_firn)
-    F_middle = BlockDiagonalLinearOperator(
-        [F, id_odt, id_ice, id_firn]
-    )
-
-    # == P_left (3×4) ==
-    # [[P_S·S,        P_S_odt,  0,       0      ],
-    #  [P_T·slc_proj, P_T_odt,  0,       0      ],
-    #  [0,            0,         P_I_ice, P_I_firn]]
-    P_left = BlockLinearOperator(
-        [
-            [
-                P_S_ssh @ S,
-                P_S_odt,
-                ice_space.zero_operator(codomain=ssh_obs),
-                firn_space.zero_operator(codomain=ssh_obs),
-            ],
-            [
-                P_T_slc @ slc_proj,
-                P_T_odt,
-                ice_space.zero_operator(codomain=tg_obs),
-                firn_space.zero_operator(codomain=tg_obs),
-            ],
-            [
-                response_space.zero_operator(
-                    codomain=ice_obs
-                ),
-                odt_space.zero_operator(codomain=ice_obs),
-                P_I_ice,
-                P_I_firn,
-            ],
-        ]
-    )
-
-    return P_left @ F_middle @ L_right
-
-
-def build_factored_forward_operator_precon(
-    precon_fp,
-    precon_fp_op,
-    precon_ice,
-    precon_odt,
-    ssh_altimetry_coords,
-    ice_altimetry_coords,
-    tide_gauge_points,
-):
-    """
-    Build the preconditioner forward operator in the same factored form,
-    using low-resolution operators but sampling at full-resolution points.
-
-    Parameters
-    ----------
-    precon_fp : FingerPrint
-        Low-resolution fingerprint.
-    precon_fp_op : LinearOperator
-        Low-resolution fingerprint operator.
-    precon_ice : IceSheetChange
-        Low-resolution ice model.
-    precon_odt : OceanDynamics
-        Low-resolution ocean dynamics.
-    ssh_altimetry_coords : list of (lat, lon)
-        Full-resolution SSH altimetry coordinates.
-    ice_altimetry_coords : list of (lat, lon)
-        Full-resolution ice altimetry coordinates.
-    tide_gauge_points : list of (lat, lon)
-        Tide gauge locations.
-
-    Returns
-    -------
-    forward_operator : LinearOperator
-    """
-
-    # -- Spaces --
-    load_space = precon_fp_op.domain
-    response_space = precon_fp_op.codomain
-    ice_space = precon_ice.ice_thickness.domain
-    firn_space = precon_ice.firn_thickness.domain
-    odt_space = precon_odt.height_measure.domain
-
-    # -- Component operators --
-    F = precon_fp_op
-    S = sea_surface_height_operator(
-        precon_fp, response_space
-    )
-    slc_proj = response_space.subspace_projection(0)
-    slc_space = slc_proj.codomain
-
-    L_I = precon_ice.ice_thickness_to_load_operator
-    L_F = precon_ice.firn_thickness_to_load_operator
-    L_W = sea_level_change_to_load_operator(
-        precon_fp, load_space
-    )
-
-    # -- Point evaluation at FULL-RESOLUTION coordinates --
-    # These use the precon space's point_evaluation_operator method
-    # but evaluate at the full-resolution observation coords.
-    P_S_ssh = S.codomain.point_evaluation_operator(
-        ssh_altimetry_coords
-    )
-    P_S_odt = odt_space.point_evaluation_operator(
-        ssh_altimetry_coords
-    )
-
-    # Tide gauge sampling — point evaluation on SLC and ODT spaces
-    P_T_slc = slc_space.point_evaluation_operator(
-        tide_gauge_points
-    )
-    P_T_odt = odt_space.point_evaluation_operator(
-        tide_gauge_points
-    )
-
-    P_I_ice = ice_space.point_evaluation_operator(
-        ice_altimetry_coords
-    )
-    P_I_firn = firn_space.point_evaluation_operator(
-        ice_altimetry_coords
-    )
-
-    # -- Identities --
-    id_odt = odt_space.identity_operator()
-    id_ice = ice_space.identity_operator()
-    id_firn = firn_space.identity_operator()
-
-    # -- Observation spaces --
-    ssh_obs = P_S_ssh.codomain
-    tg_obs = P_T_slc.codomain
-    ice_obs = P_I_ice.codomain
-
     # == L_right (4×3) ==
     L_right = BlockLinearOperator(
         [
-            [L_I, L_F, L_W],
+            [
+                ice.ice_thickness_to_load_operator,
+                ice.firn_thickness_to_load_operator,
+                sea_level_change_to_load_operator(
+                    fp, fp_op.domain
+                ),
+            ],
             [
                 ice_space.zero_operator(codomain=odt_space),
                 firn_space.zero_operator(
@@ -308,33 +126,81 @@ def build_factored_forward_operator_precon(
 
     # == F_middle (4×4 block diagonal) ==
     F_middle = BlockDiagonalLinearOperator(
-        [F, id_odt, id_ice, id_firn]
+        [fp_op, id_odt, id_ice, id_firn]
     )
 
-    # == P_left (3×4) ==
-    P_left = BlockLinearOperator(
-        [
+    # == P_left (n×4) ==
+    # Columns: response, odt, ice, firn. None marks a zero block.
+    rows = []
+    if ssh_altimetry is not None:
+        S = sea_surface_height_operator(fp, response_space)
+        rows.append(
             [
-                P_S_ssh @ S,
-                P_S_odt,
-                ice_space.zero_operator(codomain=ssh_obs),
-                firn_space.zero_operator(codomain=ssh_obs),
-            ],
+                _point_evaluation(ssh_altimetry, S.codomain)
+                @ S,
+                _point_evaluation(ssh_altimetry, odt_space),
+                None,
+                None,
+            ]
+        )
+    if tide_gauge_points is not None:
+        # Point evaluation on the SLC and ODT spaces directly, because
+        # pyslfp.tide_gauge_operator needs the full response space.
+        slc_proj = response_space.subspace_projection(0)
+        rows.append(
             [
-                P_T_slc @ slc_proj,
-                P_T_odt,
-                ice_space.zero_operator(codomain=tg_obs),
-                firn_space.zero_operator(codomain=tg_obs),
-            ],
-            [
-                response_space.zero_operator(
-                    codomain=ice_obs
+                _point_evaluation(
+                    tide_gauge_points, slc_proj.codomain
+                )
+                @ slc_proj,
+                _point_evaluation(
+                    tide_gauge_points, odt_space
                 ),
-                odt_space.zero_operator(codomain=ice_obs),
-                P_I_ice,
-                P_I_firn,
-            ],
-        ]
-    )
+                None,
+                None,
+            ]
+        )
+    if ice_altimetry is not None:
+        rows.append(
+            [
+                None,
+                None,
+                _point_evaluation(ice_altimetry, ice_space),
+                _point_evaluation(
+                    ice_altimetry, firn_space
+                ),
+            ]
+        )
+    if grace_observation_degree is not None:
+        rows.append(
+            [
+                grace_operator(
+                    response_space, grace_observation_degree
+                ),
+                None,
+                None,
+                None,
+            ]
+        )
+    if not rows:
+        raise ValueError(
+            "At least one observation type is required."
+        )
 
-    return P_left @ F_middle @ L_right
+    blocks = []
+    for row in rows:
+        obs_space = next(
+            op for op in row if op is not None
+        ).codomain
+        blocks.append(
+            [
+                space.zero_operator(codomain=obs_space)
+                if op is None
+                else op
+                for op, space in zip(
+                    row, middle_spaces, strict=True
+                )
+            ]
+        )
+
+    return BlockLinearOperator(blocks) @ F_middle @ L_right

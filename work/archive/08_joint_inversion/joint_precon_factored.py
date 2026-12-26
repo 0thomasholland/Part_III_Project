@@ -24,7 +24,6 @@ from tqdm import tqdm
 from project import colors
 from project.factored_forward_operator import (
     build_factored_forward_operator,
-    build_factored_forward_operator_precon,
 )
 from project.operators import (
     ice_thickness_to_estimated_gmsl_operator,
@@ -284,7 +283,7 @@ precon_tide_sampling_op = tide_gauge_operator(
 )
 
 precon_forward_operator = (
-    build_factored_forward_operator_precon(
+    build_factored_forward_operator(
         precon_fp,
         precon_fp_op,
         precon_ice,
