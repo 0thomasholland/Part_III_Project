@@ -88,7 +88,6 @@ Some things to know before running them:
 
 - Many scripts save to a `figs/` or `figures/` folder that must already exist.
 - The high-resolution inversions are slow.
-- The poster scripts that import `Part_III_Project` use an earlier version of the package and no longer run.
 
 ### Altimetry data
 
