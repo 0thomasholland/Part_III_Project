@@ -1,6 +1,6 @@
 # Bayesian inference for ice-driven sea level change
 
-Part III research project by Thomas Holland, Department of Earth Sciences, University of Cambridge. Supervised by David Al-Attar.
+Part III research project by Thomas Holland, supervised by David Al-Attar.
 
 This project presents a method for understanding ice-driven sea level change using satellite altimetry. Sea level (**SL**) is the difference in elevation between the sea surface and the solid Earth surface, whereas satellite altimeters measure sea surface height (**SSH**), the elevation of the sea surface above a reference ellipsoid. When an ice sheet loses mass, the gravitational field is perturbed and the solid Earth deforms, so the changes in SL and SSH differ. The pattern of change depends on where the ice was lost, and is known as a sea level fingerprint.
 
@@ -10,7 +10,7 @@ Traditional methods for estimating global mean sea level change use SSH change a
 
 *SSH change minus SL change for ice loss in southern Greenland. The proxy error is largest close to the ice loss and changes sign in the far field.*
 
-The full report is available as a [smaller PDF](https://github.com/0thomasholland/Part_III_Project/releases/download/report-2026-05/report-250dpi.pdf) (3 MB, May 2026) or at [full resolution](https://github.com/0thomasholland/Part_III_Project/releases/download/report-2026-06/report.pdf) (73 MB, June 2026, with an updated title page). There is also a [poster](https://github.com/0thomasholland/Part_III_Project/releases/tag/poster-2025-12).
+The full report is available as a [smaller PDF](https://github.com/0thomasholland/Part_III_Project/releases/download/report-2026-06/report-small.pdf) (9 MB) or at [full resolution](https://github.com/0thomasholland/Part_III_Project/releases/download/report-2026-06/report.pdf) (73 MB). There is also a [poster](https://github.com/0thomasholland/Part_III_Project/releases/tag/poster-2025-12).
 
 ## Key results
 
