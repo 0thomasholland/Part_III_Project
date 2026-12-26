@@ -24,7 +24,7 @@ for source_dir in "${SOURCE_DIRS[@]}"; do
     target_path="$DEST_DIR/$base_name"
 
     cp -f "$pdf_file" "$target_path"
-    ((copied_count++))
+    copied_count=$((copied_count + 1))
   done < <(find "$source_dir" -type f -iname '*.pdf' -print0)
 done
 
